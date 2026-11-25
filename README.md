@@ -1,7 +1,8 @@
 # tacos
 
-tacos is an R package for detecting and locating a single change in the
-regression coefficients of an ordered, high-dimensional linear model.
+tacos stands for **T**runc**a**ted **co**variance **s**canning 🌮.
+The R package detects and locates a single change in the regression
+coefficients of an ordered, high-dimensional linear model.
 `taro_scan_1cp()` offers tail-robust maximum (TaRo.McScan) and quadratic covariance (TaRo.QcScan) scans
 and combines them in the sparsity-adaptive version (TaRo.Scan) [1]. `cov_scan_1cp()`
 provides covariance scans without truncation [2].
@@ -55,5 +56,6 @@ The package is released under the [MIT License](LICENSE.md).
 
 ## AI assistance
 
-OpenAI Codex assisted with preparing this repository for release, including
-the README, package metadata, and regression test updates.
+AI tools assisted with the C++ implementation and parts of the R code.
+OpenAI Codex also helped prepare the repository for release, including the
+README, package metadata, and regression test updates.
