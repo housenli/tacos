@@ -1,6 +1,6 @@
 # tacos
 
-tacos stands for **T**runc**a**ted **co**variance **s**canning 🌮.
+tacos stands for **t**runc**a**ted **co**variance **s**canning 🌮.
 The R package detects and locates a single change in the regression
 coefficients of an ordered, high-dimensional linear model.
 `taro_scan_1cp()` offers tail-robust maximum (TaRo.McScan) and quadratic covariance (TaRo.QcScan) scans
@@ -11,7 +11,7 @@ provides covariance scans without truncation [2].
 
 [1] Cho, H., & Li, H. (2026+). *Tail-robust change point detection and estimation in high-dimensional regression under weak moment assumptions.* Manuscript in preparation.
 
-[2] Cho, H., & Li, H. (2025). *Covariance scanning for adaptively optimal change point detection in high-dimensional linear models.* Forthcoming in *Bernoulli*. [arXiv:2507.02552](https://arxiv.org/abs/2507.02552)
+[2] Cho, H., & Li, H. (2026). *Covariance scanning for adaptively optimal change point detection in high-dimensional linear models.* Forthcoming in *Bernoulli*. [arXiv:2507.02552v4](https://arxiv.org/abs/2507.02552)
 
 ## Installation
 
