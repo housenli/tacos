@@ -1,0 +1,23 @@
+Package: tacos
+Type: Package
+Title: Tail-Robust Covariance Scans for Change-Point Detection
+Version: 0.1.0
+Authors@R: c(
+    person(
+      "Housen", "Li",
+      email = "housen.li@mathematik.uni-goettingen.de",
+      role = c("aut", "cre")
+    )
+  )
+Description: Detects and estimates a single change point in a high-dimensional
+    linear regression model. Provides covariance scans and tail-robust
+    variants for heavy-tailed designs and errors, with adaptive truncation,
+    permutation calibration, and a compiled scan backend.
+License: MIT + file LICENSE
+Encoding: UTF-8
+URL: https://github.com/housenli/tacos
+BugReports: https://github.com/housenli/tacos/issues
+Imports: Rcpp (>= 1.1.2), mvtnorm, stats
+LinkingTo: Rcpp
+Config/roxygen2/version: 8.1.1
+SystemRequirements: C++17

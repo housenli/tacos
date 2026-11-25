@@ -1,0 +1,26 @@
+# R and RStudio session files
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Package builds and check output
+*.o
+*.so
+*.dll
+*.dylib
+*.a
+/tacos_*.tar.gz
+/tacos.Rcheck/
+*.Rout
+*.Rout.fail
+
+# Local settings and macOS metadata
+.Renviron
+.Rprofile
+.env
+.DS_Store
+
+# Project work kept outside this package
+/applications/
+/simulations/

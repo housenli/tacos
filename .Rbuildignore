@@ -1,0 +1,9 @@
+^\.gitignore$
+^tacos\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^RCPP_BACKEND\.md$
+^tacos_.*\.tar\.gz$
+^tacos\.Rcheck$
+^applications$
+^simulations$
