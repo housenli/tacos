@@ -7,7 +7,7 @@
 taro_scan_1cp(
   X,
   y,
-  trunc.lvl = Inf,
+  trunc.fct = Inf,
   eps = 1,
   detect.thd = 0,
   scan.type = c("TaRo.McScan", "TaRo.QcScan", "TaRo.Scan"),
@@ -24,9 +24,10 @@ taro_scan_1cp(
 
 \item{y}{response vector of length n}
 
-\item{trunc.lvl}{the location-independence factor in the truncation level
-(default no truncation). When set as NA, a Lepskii-rule is
-used to select its value}
+\item{trunc.fct}{Location-independent truncation factor. Use \code{Inf}
+for no truncation or \code{NA} to select the factor by Lepskii's rule.
+At split \code{k} in the window \code{(st, ed]}, the clipping cap is
+\code{trunc.fct * ((k - st) * (ed - k) / (ed - st))^(1 / (1 + eps))}.}
 
 \item{eps}{(1+eps)-moment condition for both design and additive noise
 (default eps = 1)}
@@ -61,7 +62,8 @@ localization and permutation calibration rules are unchanged.}
 }
 \value{
 A list containing the detection decision, location (n if no change),
-  truncation factor and, for permutation calibration, a p-value. TaRo.Scan
+  truncation factor (\code{truncation.level}) and, for permutation calibration,
+  a p-value. TaRo.Scan
   additionally returns component results, raw-score thresholds, marginal
   p-values and ranks, and the observed/permuted minP scores (smaller is more
   significant). joint.threshold is the common strict marginal p-value cutoff. Its top-level score and

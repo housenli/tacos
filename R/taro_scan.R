@@ -1,9 +1,10 @@
 #' Tail-robust CovScan for a single change point
 #' @param X design matrix of dimension n times p
 #' @param y response vector of length n
-#' @param trunc.lvl the location-independence factor in the truncation level
-#'                  (default no truncation). When set as NA, a Lepskii-rule is
-#'                  used to select its value
+#' @param trunc.fct Location-independent truncation factor. Use \code{Inf}
+#'   for no truncation or \code{NA} to select the factor by Lepskii's rule.
+#'   At split \code{k} in the window \code{(st, ed]}, the clipping cap is
+#'   \code{trunc.fct * ((k - st) * (ed - k) / (ed - st))^(1 / (1 + eps))}.
 #' @param eps (1+eps)-moment condition for both design and additive noise
 #'            (default eps = 1)
 #' @param detect.thd Fixed detection threshold (default 0). Detection requires
@@ -53,7 +54,8 @@
 #'   the design-scale ratio is set to one. A zero refined Qc score with a
 #'   positive Mc score is treated as a positive infinite ratio.
 #' @return A list containing the detection decision, location (n if no change),
-#'   truncation factor and, for permutation calibration, a p-value. TaRo.Scan
+#'   truncation factor (\code{truncation.level}) and, for permutation calibration,
+#'   a p-value. TaRo.Scan
 #'   additionally returns component results, raw-score thresholds, marginal
 #'   p-values and ranks, and the observed/permuted minP scores (smaller is more
 #'   significant). joint.threshold is the common strict marginal p-value cutoff. Its top-level score and
@@ -64,7 +66,7 @@
 #'   retain their own index scale. The component sample sizes and interpolation
 #'   grid/index mapping are also returned.
 #'
-taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
+taro_scan_1cp <- function(X, y, trunc.fct = Inf, eps = 1, detect.thd = 0,
                       scan.type = c("TaRo.McScan", "TaRo.QcScan", "TaRo.Scan"),
                       search.type = c("dyadic", "full"),
                       alpha = 0.1, num.perm = 100,
@@ -87,7 +89,7 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
   scan.type <- match.arg(scan.type)
   search.type <- match.arg(search.type)
   if (scan.type == "TaRo.Scan") {
-    return(.taro_scan_joint(X, y, trunc.lvl, eps, detect.thd,
+    return(.taro_scan_joint(X, y, trunc.fct, eps, detect.thd,
                             search.type, alpha, num.perm,
                             X.copy, y.copy, backend))
   }
@@ -112,13 +114,13 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
   }
   grid <- grid[grid >= st + 2 & grid <= ed - 2]
   er <- effect_rank(X)
-  ggs <- .grid_search(Xy, st, ed, grid, trunc.lvl, eps, scan.type, er, backend=backend)
+  ggs <- .grid_search(Xy, st, ed, grid, trunc.fct, eps, scan.type, er, backend=backend)
   ret$detection.threshold <- detect.thd
   if (is.na(detect.thd)) { # determine threshold adaptively via permutation
     if (length(num.perm)!=1L || !is.finite(num.perm) || num.perm<1 || num.perm!=floor(num.perm))
       stop("num.perm must be a positive integer.")
     if (backend == "Rcpp") {
-      stat.vec <- as.vector(.scan_permutation_scores(Xy,grid,trunc.lvl,eps,er,
+      stat.vec <- as.vector(.scan_permutation_scores(Xy,grid,trunc.fct,eps,er,
                                                     scan.type,num.perm))
     } else {
       stat.vec <- numeric(num.perm)
@@ -126,7 +128,7 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
       for (b in 1:num.perm) {
         Xyb = Xy
         Xyb[ind.window[sample.int(ed-st)], ] = Xyb[ind.window, ]
-        ggsb <- .grid_search(Xyb, st, ed, grid, trunc.lvl, eps, scan.type, er)
+        ggsb <- .grid_search(Xyb, st, ed, grid, trunc.fct, eps, scan.type, er)
         stat.vec[b] <- ggsb$score
       }
     }
@@ -138,10 +140,10 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
   } else if (ggs$score <= detect.thd) {
     exists.cp <- FALSE
   }
-  trunc.lvl <- ggs$truncation.level
+  trunc.fct <- ggs$truncation.level
   kstar <- ggs$location
   score.fun <- ggs$score.function
-  ret$truncation.level <- trunc.lvl
+  ret$truncation.level <- trunc.fct
   ret$exists.change <- exists.cp
   if (exists.cp == FALSE) {
     ret$estimated.change <- ed
@@ -162,26 +164,26 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
     if (scan.type == "TaRo.McScan") {
       phi <- numeric(ncol(X))
       fct <- ((kstar - st)*(ed - kstar)/(kstar - st))^(1/(1+eps))
-      stat <- tmcs_stat(Xy, kstar, st = st, ed = ed, trunc.lvl = trunc.lvl*fct, eps = eps,
+      stat <- tmcs_stat(Xy, kstar, st = st, ed = ed, trunc.cap = trunc.fct*fct, eps = eps,
                         output = "stat")
       id <- which.max(abs(stat))
       phi[id] = sign(stat[id])
       comp.fun <- function(ta, tb) {
         fct <- abs(ta-tb)
-        return(sum(phi * (tmcs_stat(Xy, ta, st = st, ed = ed, trunc.lvl = trunc.lvl*fct,
+        return(sum(phi * (tmcs_stat(Xy, ta, st = st, ed = ed, trunc.cap = trunc.fct*fct,
                                     eps = eps, output = "stat") -
-                            tmcs_stat(Xy, tb, st = st, ed = ed, trunc.lvl = trunc.lvl*fct,
+                            tmcs_stat(Xy, tb, st = st, ed = ed, trunc.cap = trunc.fct*fct,
                                       eps = eps, output = "stat"))))
       }
     } else if (scan.type == "TaRo.QcScan") {
       fct <- ((kstar - st)*(ed - kstar)/(kstar - st))^(1/(1+eps))
-      phi <- tqcs_stat(Xy, kstar, st = st, ed = ed, trunc.lvl = fct*trunc.lvl,
+      phi <- tqcs_stat(Xy, kstar, st = st, ed = ed, trunc.cap = fct*trunc.fct,
                        eps = eps, output = "project")
       comp.fun <- function(ta, tb) {
         fct <- abs(ta-tb)
-        return(sum(phi * (tqcs_stat(Xy, ta, st = st, ed = ed, trunc.lvl = trunc.lvl*fct,
+        return(sum(phi * (tqcs_stat(Xy, ta, st = st, ed = ed, trunc.cap = trunc.fct*fct,
                                     eps = eps, output = "stat") -
-                            tqcs_stat(Xy, tb, st = st, ed = ed, trunc.lvl = trunc.lvl*fct,
+                            tqcs_stat(Xy, tb, st = st, ed = ed, trunc.cap = trunc.fct*fct,
                                       eps = eps, output = "stat"))))
       }
     }
@@ -197,7 +199,7 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
 
 #' Internal function for sparse grid search
 #' @noRd
-.grid_search_R <- function(Xy, st, ed, grid, trunc.lvl, eps, scan.type,
+.grid_search_R <- function(Xy, st, ed, grid, trunc.fct, eps, scan.type,
                                    effect.rank, Xy.copy = NULL) {
   n <- nrow(Xy)
   p <- ncol(Xy)
@@ -206,7 +208,7 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
       .tqcs_stat_copy(..., Xy.copy = Xy.copy)
   }
   if (scan.type == "TaRo.McScan") {
-    if (is.na(trunc.lvl)) { # Lepskii method
+    if (is.na(trunc.fct)) { # Lepskii method
       data.scale <- abs(Xy)
       theta.max <- max(data.scale)
       positive <- data.scale[data.scale > 0]
@@ -226,9 +228,9 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
           theta.r <- theta.max*2^(-r)
           lepskii <- function(k) {
             fct <- ((k - st)*(ed - k)/(ed - st))^(1/(1+eps))
-            return(max(abs(tmcs_stat(Xy, k, st = st, ed = ed, trunc.lvl = theta.r*fct,
+            return(max(abs(tmcs_stat(Xy, k, st = st, ed = ed, trunc.cap = theta.r*fct,
                                      eps = eps, output = "stat") -
-                             tmcs_stat(Xy, k, st = st, ed = ed, trunc.lvl = theta.m*fct,
+                             tmcs_stat(Xy, k, st = st, ed = ed, trunc.cap = theta.m*fct,
                                        eps = eps, output = "stat"))))
           }
           if (max(sapply(grid, lepskii)) > cnst*theta.r*log(p*log(n))) {
@@ -240,14 +242,14 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
           mhat <- m
         }
       }
-      trunc.lvl <- theta.max*2^(-mhat)
+      trunc.fct <- theta.max*2^(-mhat)
     }
     score.fun <- function(k) {
       fct <- ((k - st)*(ed - k)/(ed - st))^(1/(1+eps))
-      return(tmcs_stat(Xy, k, st = st, ed = ed, trunc.lvl = fct*trunc.lvl, eps = eps))
+      return(tmcs_stat(Xy, k, st = st, ed = ed, trunc.cap = fct*trunc.fct, eps = eps))
     }
   } else if (scan.type == "TaRo.QcScan") {
-    if (is.na(trunc.lvl)) { # Lepskii method
+    if (is.na(trunc.fct)) { # Lepskii method
       data.scale <- sqrt(rowSums(Xy^2))
       if (!is.null(Xy.copy)) {
         data.scale <- c(data.scale, sqrt(rowSums(Xy.copy^2)))
@@ -271,9 +273,9 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
           a.r <- theta.r*effect.rank^((1-eps)/4)*log(max(log(n), exp(1)))
           lepskii <- function(k) {
             fct <- ((k - st)*(ed - k)/(ed - st))^(1/(1+eps))
-            T.r <- qc.stat(Xy, k, st = st, ed = ed, trunc.lvl = theta.r*fct,
+            T.r <- qc.stat(Xy, k, st = st, ed = ed, trunc.cap = theta.r*fct,
                              eps = eps)
-            T.m <- qc.stat(Xy, k, st = st, ed = ed, trunc.lvl = theta.m*fct,
+            T.m <- qc.stat(Xy, k, st = st, ed = ed, trunc.cap = theta.m*fct,
                              eps = eps)
             return(abs(T.r - T.m)/(Cnst*a.r + cnst*sqrt(max(T.r, 0))))
           }
@@ -286,38 +288,37 @@ taro_scan_1cp <- function(X, y, trunc.lvl = Inf, eps = 1, detect.thd = 0,
           mhat <- m
         }
       }
-      trunc.lvl <- theta.max*2^(-mhat)
+      trunc.fct <- theta.max*2^(-mhat)
     }
     score.fun <- function(k) {
       fct <- ((k - st)*(ed - k)/(ed - st))^(1/(1+eps))
-      return(qc.stat(Xy, k, st = st, ed = ed, trunc.lvl = fct*trunc.lvl, eps = eps))
+      return(qc.stat(Xy, k, st = st, ed = ed, trunc.cap = fct*trunc.fct, eps = eps))
     }
   }
   loc <- grid[which.max(sapply(grid, score.fun))]
   src <- score.fun(loc)
-  tlvl <- trunc.lvl
   return(list("location" = loc,
               "score" = src,
-              "truncation.level" = tlvl,
+              "truncation.level" = trunc.fct,
               "score.function" = score.fun))
 }
 
 # Standalone source compatibility. Installed packages use scan_backend.R.
 if (!exists(".scan_backend", mode = "function")) {
-  .grid_search <- function(Xy, st, ed, grid, trunc.lvl, eps, scan.type,
+  .grid_search <- function(Xy, st, ed, grid, trunc.fct, eps, scan.type,
                           effect.rank, Xy.copy = NULL, backend = "R") {
-    .grid_search_R(Xy,st,ed,grid,trunc.lvl,eps,scan.type,effect.rank,Xy.copy)
+    .grid_search_R(Xy,st,ed,grid,trunc.fct,eps,scan.type,effect.rank,Xy.copy)
   }
 }
 
 #' TaRo.QcScan statistic for two explicit independent samples
 #' @noRd
-.tqcs_stat_copy <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.lvl = Inf,
+.tqcs_stat_copy <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.cap = Inf,
                             eps = 1, output = "score", Xy.copy) {
   # Unlike tqcs_stat(), the inputs have already been split; k is on the
   # common within-sample index scale, and no further odd/even split is used.
   first <- function(Z) {
-    M <- row_norm_trunc(Z, trunc.lvl)
+    M <- row_norm_trunc(Z, trunc.cap)
     fct <- ((k-st)*(ed-k)/(ed-st))^(eps/(1+eps))
     fct * (colMeans(M[(k+1):ed, , drop = FALSE]) -
              colMeans(M[(st+1):k, , drop = FALSE]))
@@ -348,16 +349,16 @@ if (!exists(".scan_backend", mode = "function")) {
   }
   fct <- (kstar*(n-kstar)/n)^(1/(1+eps))
   if (method == "TaRo.McScan") {
-    stat <- tmcs_stat(Xy, kstar, trunc.lvl=theta*fct, eps=eps, output="stat")
+    stat <- tmcs_stat(Xy, kstar, trunc.cap=theta*fct, eps=eps, output="stat")
     phi <- numeric(ncol(Xy))
     id <- which.max(abs(stat))
     phi[id] <- sign(stat[id])
-    stat.fun <- function(k, cap) tmcs_stat(Xy, k, trunc.lvl=cap, eps=eps,
+    stat.fun <- function(k, cap) tmcs_stat(Xy, k, trunc.cap=cap, eps=eps,
                                           output="stat")
   } else {
-    phi <- .tqcs_stat_copy(Xy, kstar, trunc.lvl=theta*fct, eps=eps,
+    phi <- .tqcs_stat_copy(Xy, kstar, trunc.cap=theta*fct, eps=eps,
                            output="project", Xy.copy=Xy.copy)
-    stat.fun <- function(k, cap) .tqcs_stat_copy(Xy, k, trunc.lvl=cap, eps=eps,
+    stat.fun <- function(k, cap) .tqcs_stat_copy(Xy, k, trunc.cap=cap, eps=eps,
                                                output="stat", Xy.copy=Xy.copy)
   }
   comp.fun <- function(ta, tb) {
@@ -369,7 +370,7 @@ if (!exists(".scan_backend", mode = "function")) {
 
 #' Sparsity-adaptive TaRo.Scan with joint permutation calibration
 #' @noRd
-.taro_scan_joint <- function(X, y, trunc.lvl, eps, detect.thd, search.type,
+.taro_scan_joint <- function(X, y, trunc.fct, eps, detect.thd, search.type,
                               alpha, num.perm, X.copy, y.copy, backend = "R") {
   n.input <- nrow(X)
   p <- ncol(X)
@@ -380,8 +381,8 @@ if (!exists(".scan_backend", mode = "function")) {
   if (!valid.sample(X, y)) stop("X and y must be a finite numeric matrix/vector pair.")
   if (length(eps)!=1L || !is.finite(eps) || eps<=0 || eps>1)
     stop("eps must be in (0, 1].")
-  if (length(trunc.lvl)!=1L || (!is.na(trunc.lvl) && trunc.lvl<=0))
-    stop("trunc.lvl must be positive or NA for Lepskii selection.")
+  if (length(trunc.fct)!=1L || (!is.na(trunc.fct) && trunc.fct<=0))
+    stop("trunc.fct must be positive or NA for Lepskii selection.")
   split <- is.null(X.copy) && is.null(y.copy)
   if (split) {
     m <- floor(n.input/2)
@@ -425,10 +426,10 @@ if (!exists(".scan_backend", mode = "function")) {
   er <- sum(diag(design.cov)) / cov.norm
   if (!is.finite(er) || er<=0) er <- 1
   evaluate <- function(A,B=NULL) {
-    mc <- .grid_search(A,0,n,grid,trunc.lvl,eps,"TaRo.McScan",er,backend=backend)
+    mc <- .grid_search(A,0,n,grid,trunc.fct,eps,"TaRo.McScan",er,backend=backend)
     qa <- if(split) A[odd,,drop=FALSE] else A
     qb <- if(split) A[even,,drop=FALSE] else B
-    native <- .grid_search(qa,0,m,qc.used,trunc.lvl,eps,"TaRo.QcScan",er,Xy.copy=qb,backend=backend)
+    native <- .grid_search(qa,0,m,qc.used,trunc.fct,eps,"TaRo.QcScan",er,Xy.copy=qb,backend=backend)
     # Use one numerical path for observed and permuted scores: recomputing an
     # R profile after a compiled scan can perturb exact permutation ties.
     profile <- if (backend == "Rcpp") native$profile[match(qc.grid[nn],qc.used)] else
@@ -453,7 +454,7 @@ if (!exists(".scan_backend", mode = "function")) {
   if (calibrate) {
     perm <- matrix(NA_real_,num.perm,2L,dimnames=list(NULL,methods))
     if (backend == "Rcpp") {
-      perm[,] <- .scan_permutation_scores(Xy,grid,trunc.lvl,eps,er,"TaRo.Scan",
+      perm[,] <- .scan_permutation_scores(Xy,grid,trunc.fct,eps,er,"TaRo.Scan",
                                           num.perm,Xy.copy,qc.used)
     } else for (b in seq_len(num.perm)) {
       # Without explicit copies, permute ALL product rows, then split for Qc.

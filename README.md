@@ -40,13 +40,15 @@ X <- matrix(rt(n * 6, df = 3), nrow = n)
 y <- rt(n, df = 3) + 3 * X[, 1] * (seq_len(n) > 40)
 
 fit <- taro_scan_1cp(
-  X, y, scan.type = "TaRo.Scan", trunc.lvl = NA, eps = 1,
+  X, y, scan.type = "TaRo.Scan", trunc.fct = NA, eps = 1,
   detect.thd = NA, num.perm = 99
 )
 fit[c("exists.change", "estimated.change", "p.value")]
 ```
 
-`trunc.lvl = NA` selects the truncation factor by Lepskii's rule.
+`trunc.fct = NA` selects the truncation factor by Lepskii's rule.
+The fit reports the factor in `truncation.level`. The low-level score and
+clipping helpers take the actual clipping cap as `trunc.cap`.
 `detect.thd = NA` calibrates the test by permutation. Interpret
 `estimated.change` as a change location when `exists.change` is true.
 See `?taro_scan_1cp` and `?cov_scan_1cp` for options and return values.

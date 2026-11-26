@@ -8,11 +8,11 @@ An explicit Rcpp request fails if the compiled backend is unavailable.
 ```r
 library(tacos)
 set.seed(123)
-fast <- taro_scan_1cp(X, y, scan.type = "TaRo.McScan", trunc.lvl = NA,
+fast <- taro_scan_1cp(X, y, scan.type = "TaRo.McScan", trunc.fct = NA,
                      eps = 0.5, detect.thd = NA, num.perm = 500,
                      search.type = "dyadic", backend = "Rcpp")
 set.seed(123)
-reference <- taro_scan_1cp(X, y, scan.type = "TaRo.McScan", trunc.lvl = NA,
+reference <- taro_scan_1cp(X, y, scan.type = "TaRo.McScan", trunc.fct = NA,
                           eps = 0.5, detect.thd = NA, num.perm = 500,
                           search.type = "dyadic", backend = "R")
 all.equal(fast, reference, tolerance = 1e-11)

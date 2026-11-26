@@ -4,12 +4,12 @@
 \alias{element_trunc}
 \title{Element-wise truncation}
 \usage{
-element_trunc(M, trunc.lvl = Inf)
+element_trunc(M, trunc.cap = Inf)
 }
 \arguments{
 \item{M}{input matrix}
 
-\item{trunc.lvl}{truncation level}
+\item{trunc.cap}{Clipping cap. Use Inf for no truncation.}
 }
 \description{
 Element-wise truncation

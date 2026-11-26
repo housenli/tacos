@@ -4,12 +4,12 @@
 \alias{row_norm_trunc}
 \title{Row-wise l2-norm truncation}
 \usage{
-row_norm_trunc(M, trunc.lvl = Inf)
+row_norm_trunc(M, trunc.cap = Inf)
 }
 \arguments{
 \item{M}{input matrix}
 
-\item{trunc.lvl}{truncation level}
+\item{trunc.cap}{Clipping cap. Use Inf for no truncation.}
 }
 \description{
 Row-wise l2-norm truncation

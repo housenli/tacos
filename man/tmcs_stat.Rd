@@ -9,7 +9,7 @@ tmcs_stat(
   k,
   st = 0,
   ed = nrow(Xy),
-  trunc.lvl = Inf,
+  trunc.cap = Inf,
   eps = 1,
   output = c("score", "stat")
 )
@@ -23,8 +23,7 @@ tmcs_stat(
 
 \item{ed}{end index (default e = n)}
 
-\item{trunc.lvl}{the location-independence factor in the truncation level (default
-no truncation)}
+\item{trunc.cap}{Actual clipping cap at the probe location. Use Inf for no truncation.}
 
 \item{eps}{(1+eps)-moment condition for both design and additive noise
 (default eps = 1)}

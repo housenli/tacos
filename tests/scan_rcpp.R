@@ -21,7 +21,7 @@ for (n in c(32L,33L)) for (theta in c(Inf,0.7,NA_real_)) {
   D <- matrix(rnorm(n*4),n,4); v <- rnorm(n)
   for (search in c("dyadic","full")) {
     for (method in c("TaRo.McScan","TaRo.QcScan","TaRo.Scan","copies")) {
-      opt <- list(X=X,y=y,trunc.lvl=theta,eps=0.5,detect.thd=NA,
+      opt <- list(X=X,y=y,trunc.fct=theta,eps=0.5,detect.thd=NA,
                   scan.type=if(method=="copies") "TaRo.Scan" else method,
                   search.type=search,alpha=0.2,num.perm=7L)
       if (method=="copies") {opt$X.copy<-D; opt$y.copy<-v}
@@ -63,7 +63,7 @@ for (y in list(rep(0,48),rep(1,48))) for (method in c("TaRo.McScan","TaRo.QcScan
   for(theta in c(Inf,0.4,NA_real_)) {
     # Constant design has undefined effective rank for standalone adaptive Qc.
     if(all(y==1) && method=="TaRo.QcScan" && is.na(theta)) next
-    opt<-list(X=X,y=y,scan.type=method,trunc.lvl=theta,detect.thd=NA,num.perm=9)
+    opt<-list(X=X,y=y,scan.type=method,trunc.fct=theta,detect.thd=NA,num.perm=9)
     set.seed(14); a<-do.call(taro_scan_1cp,c(opt,list(backend="R")))
     set.seed(14); b<-do.call(taro_scan_1cp,c(opt,list(backend="Rcpp")))
     tryCatch(near(a,b),error=function(e) stop(paste("ties",theta,method,all(y==0),conditionMessage(e))))

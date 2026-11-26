@@ -12,12 +12,12 @@
   backend
 }
 
-.grid_search <- function(Xy, st, ed, grid, trunc.lvl, eps, scan.type,
+.grid_search <- function(Xy, st, ed, grid, trunc.fct, eps, scan.type,
                          effect.rank, Xy.copy = NULL, backend = "R") {
   if (backend == "R")
-    return(.grid_search_R(Xy, st, ed, grid, trunc.lvl, eps, scan.type,
+    return(.grid_search_R(Xy, st, ed, grid, trunc.fct, eps, scan.type,
                          effect.rank, Xy.copy))
-  ans <- .scan_grid_cpp(Xy, as.integer(grid), st, ed, trunc.lvl, eps,
+  ans <- .scan_grid_cpp(Xy, as.integer(grid), st, ed, trunc.fct, eps,
                         effect.rank, scan.type == "TaRo.QcScan", Xy.copy)
   theta <- ans$truncation.level
   # Localization deliberately shares the reference implementation. Its handful
@@ -31,7 +31,7 @@
   ans
 }
 
-.scan_permutation_scores <- function(Xy, grid, trunc.lvl, eps, er, scan.type,
+.scan_permutation_scores <- function(Xy, grid, trunc.fct, eps, er, scan.type,
                                      num.perm, Xy.copy = NULL, qc.grid = NULL) {
   n <- nrow(Xy)
   orders <- matrix(0L,n,num.perm)
@@ -43,6 +43,6 @@
       copy.orders[,b] <- sample.int(n)
     } else orders[sample.int(n),b] <- seq_len(n)
   }
-  .scan_permutations_cpp(Xy, as.integer(grid), trunc.lvl, eps, er, scan.type,
+  .scan_permutations_cpp(Xy, as.integer(grid), trunc.fct, eps, er, scan.type,
                          orders, Xy.copy, copy.orders, as.integer(qc.grid))
 }

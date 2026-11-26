@@ -1,19 +1,19 @@
 #' Element-wise truncation
 #' @param M input matrix
-#' @param trunc.lvl truncation level
-element_trunc <- function(M, trunc.lvl = Inf) {
-  return(sign(M)*pmin(abs(M), trunc.lvl))
+#' @param trunc.cap Clipping cap. Use Inf for no truncation.
+element_trunc <- function(M, trunc.cap = Inf) {
+  return(sign(M)*pmin(abs(M), trunc.cap))
 }
 
 #' Row-wise l2-norm truncation
 #' @param M input matrix
-#' @param trunc.lvl truncation level
-row_norm_trunc <- function(M, trunc.lvl = Inf) {
+#' @param trunc.cap Clipping cap. Use Inf for no truncation.
+row_norm_trunc <- function(M, trunc.cap = Inf) {
   scale <- sqrt(rowSums(M^2))
   multiplier <- rep(1, length(scale))
   positive <- (scale > 0)
   if (sum(positive) > 0) {
-    multiplier[positive] <- pmin(1, trunc.lvl / scale[positive])
+    multiplier[positive] <- pmin(1, trunc.cap / scale[positive])
   }
   return(sweep(M, 1, multiplier, "*"))
 }
@@ -31,14 +31,13 @@ effect_rank <- function(M) {
 #' @param k probe location in (s,e]
 #' @param st start index (default s = 0)
 #' @param ed end index (default e = n)
-#' @param trunc.lvl the location-independence factor in the truncation level (default
-#'            no truncation)
+#' @param trunc.cap Actual clipping cap at the probe location. Use Inf for no truncation.
 #' @param eps (1+eps)-moment condition for both design and additive noise
 #'            (default eps = 1)
 #' @param output Either "score" for the maximum absolute statistic or
 #'   "stat" for the vector of coordinate statistics.
 #'
-tmcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.lvl = Inf, eps = 1,
+tmcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.cap = Inf, eps = 1,
                       output = c("score", "stat")) {
   if (length(k) != 1L || !is.finite(k) ||
       k != floor(k) || k <= st || k >= ed) {
@@ -46,7 +45,7 @@ tmcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.lvl = Inf, eps = 1,
   }
   output <- match.arg(output)
   fct <- ((k - st)*(ed - k)/(ed - st))^(eps/(1+eps))
-  M <- element_trunc(Xy, trunc.lvl)
+  M <- element_trunc(Xy, trunc.cap)
   stat <- fct * (colMeans(M[(k+1):ed, , drop = FALSE]) -
                        colMeans(M[(st+1):k, , drop = FALSE]))
 
@@ -64,15 +63,14 @@ tmcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.lvl = Inf, eps = 1,
 #' @param k probe location in (s,e]
 #' @param st start index (default s = 0)
 #' @param ed end index (default e = n)
-#' @param trunc.lvl the location-independence factor in the truncation level (default
-#'            no truncation)
+#' @param trunc.cap Actual clipping cap at the probe location. Use Inf for no truncation.
 #' @param eps (1+eps)-moment condition for both design and additive noise
 #'            (default eps = 1)
 #' @param output Either "score" for the inner product of the two sample-half
 #'   statistics, "project" for the odd-half statistic vector, or "stat" for
 #'   the even-half statistic vector.
 #'
-tqcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.lvl = Inf, eps = 1,
+tqcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.cap = Inf, eps = 1,
                       output = c("score", "project", "stat")) {
   if (k <= st || k > ed) { stop("k should be in (st, ed]!") }
   output <- match.arg(output)
@@ -90,16 +88,16 @@ tqcs_stat <- function(Xy, k, st = 0, ed = nrow(Xy), trunc.lvl = Inf, eps = 1,
   left  <- seq.int(st0 + 1L, k0)
   right <- seq.int(k0 + 1L, ed0)
   if (output == "project") {
-    Mo <- row_norm_trunc(Xy[oi, , drop = FALSE], trunc.lvl)
+    Mo <- row_norm_trunc(Xy[oi, , drop = FALSE], trunc.cap)
     return(fct * (colMeans(Mo[right, , drop = FALSE]) -
                     colMeans(Mo[left, , drop = FALSE])))
   } else if (output == "stat") {
-    Me <- row_norm_trunc(Xy[ei, , drop = FALSE], trunc.lvl)
+    Me <- row_norm_trunc(Xy[ei, , drop = FALSE], trunc.cap)
     return(fct * (colMeans(Me[right, , drop = FALSE]) -
                     colMeans(Me[left, , drop = FALSE])))
   } else if (output == "score") {
-    Mo <- row_norm_trunc(Xy[oi, , drop = FALSE], trunc.lvl)
-    Me <- row_norm_trunc(Xy[ei, , drop = FALSE], trunc.lvl)
+    Mo <- row_norm_trunc(Xy[oi, , drop = FALSE], trunc.cap)
+    Me <- row_norm_trunc(Xy[ei, , drop = FALSE], trunc.cap)
     stato <- fct * (colMeans(Mo[right, , drop = FALSE]) -
                       colMeans(Mo[left, , drop = FALSE]))
     state <- fct * (colMeans(Me[right, , drop = FALSE]) -

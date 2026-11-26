@@ -49,7 +49,7 @@ cutoff <- sort(minima[-1])[floor(alpha*nrow(ensemble))]
 thresholds <- apply(ensemble,2,function(v) sort(v,decreasing=TRUE)[cutoff])
 set.seed(99)
 z <- taro_scan_1cp(X,y,scan.type="TaRo.Scan",X.copy=W,y.copy=v,
-                    trunc.lvl=cap,eps=eps,search.type="dyadic",detect.thd=NA,
+                    trunc.fct=cap,eps=eps,search.type="dyadic",detect.thd=NA,
                     num.perm=B,alpha=alpha)
 near(z$component.scan.scores,observed)
 near(z$permutation.scores,permuted)
@@ -159,7 +159,7 @@ stopifnot(all(vapply(tied$component.results, `[[`, logical(1), "exists.change"))
 
 # All-zero ties: minP=1 and joint p=1; too few permutations forbid rejection.
 zero <- taro_scan_1cp(matrix(0,32,2),rep(0,32),scan.type="TaRo.Scan",
-                       trunc.lvl=NA,detect.thd=NA,num.perm=3,alpha=.1)
+                       trunc.fct=NA,detect.thd=NA,num.perm=3,alpha=.1)
 stopifnot(zero$p.value==1,!zero$exists.change,zero$estimated.change==32,
           zero$joint.score==1,zero$joint.threshold==0,all(is.infinite(zero$detection.threshold)))
 
@@ -174,7 +174,7 @@ adaptive_scores <- function(first, second) {
 }
 set.seed(51)
 adaptive <- taro_scan_1cp(X,y,scan.type="TaRo.Scan",X.copy=W,y.copy=v,
-                          search.type="dyadic",trunc.lvl=NA,
+                          search.type="dyadic",trunc.fct=NA,
                           detect.thd=NA,num.perm=3,alpha=.5)
 near(adaptive$component.scan.scores, adaptive_scores(A, D))
 stopifnot(all(is.finite(vapply(adaptive$component.results, `[[`, numeric(1), "truncation.level"))))
@@ -200,7 +200,7 @@ must.fail(taro_scan_1cp(X,y,scan.type="TaRo.Scan",detect.thd=c(NA,1)))
 must.fail(taro_scan_1cp(X,y,scan.type="TaRo.Scan",detect.thd=NA,alpha=1))
 for (method in c("TaRo.McScan","TaRo.QcScan")) {
   set.seed(45)
-  component <- taro_scan_1cp(XX,yy,scan.type=method,trunc.lvl=NA,
+  component <- taro_scan_1cp(XX,yy,scan.type=method,trunc.fct=NA,
                              detect.thd=NA,num.perm=3,alpha=1,search.type="dyadic")
   stopifnot(component$exists.change,is.finite(component$estimated.change),
             component$p.value>=.25,component$p.value<=1)

@@ -77,7 +77,7 @@ List grid_scan(NumericMatrix a, NumericMatrix b, IntegerVector grid, int st, int
   }
   Statistics stat(a,b,quadratic,copies);
   bool adaptive=NumericVector::is_na(theta) || std::isnan(theta);
-  if (!adaptive && theta<0) stop("trunc.lvl must be nonnegative or NA.");
+  if (!adaptive && theta<0) stop("trunc.fct must be nonnegative or NA.");
   std::vector<double> levels;
   if (adaptive) {
     double hi=0, lo=R_PosInf;
