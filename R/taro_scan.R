@@ -151,47 +151,7 @@ taro_scan_1cp <- function(X, y, trunc.fct = Inf, eps = 1, detect.thd = 0,
   }
   ret$initial.estimated.change <- kstar
 
-  if (search.type == "dyadic") {
-    # dyadic search
-    if (kstar <= n/2) {
-      a <- floor(kstar/2)
-      b <- ceiling(2*kstar)
-    } else {
-      a <- floor(kstar-(n-kstar))
-      b <- ceiling(kstar+(n-kstar)/2)
-    }
-
-    if (scan.type == "TaRo.McScan") {
-      phi <- numeric(ncol(X))
-      fct <- ((kstar - st)*(ed - kstar)/(kstar - st))^(1/(1+eps))
-      stat <- tmcs_stat(Xy, kstar, st = st, ed = ed, trunc.cap = trunc.fct*fct, eps = eps,
-                        output = "stat")
-      id <- which.max(abs(stat))
-      phi[id] = sign(stat[id])
-      comp.fun <- function(ta, tb) {
-        fct <- abs(ta-tb)
-        return(sum(phi * (tmcs_stat(Xy, ta, st = st, ed = ed, trunc.cap = trunc.fct*fct,
-                                    eps = eps, output = "stat") -
-                            tmcs_stat(Xy, tb, st = st, ed = ed, trunc.cap = trunc.fct*fct,
-                                      eps = eps, output = "stat"))))
-      }
-    } else if (scan.type == "TaRo.QcScan") {
-      fct <- ((kstar - st)*(ed - kstar)/(kstar - st))^(1/(1+eps))
-      phi <- tqcs_stat(Xy, kstar, st = st, ed = ed, trunc.cap = fct*trunc.fct,
-                       eps = eps, output = "project")
-      comp.fun <- function(ta, tb) {
-        fct <- abs(ta-tb)
-        return(sum(phi * (tqcs_stat(Xy, ta, st = st, ed = ed, trunc.cap = trunc.fct*fct,
-                                    eps = eps, output = "stat") -
-                            tqcs_stat(Xy, tb, st = st, ed = ed, trunc.cap = trunc.fct*fct,
-                                      eps = eps, output = "stat"))))
-      }
-    }
-    # optimistic search
-    ecp <- opt_search(a, kstar, b, score.fun, comp.fun)
-  } else {
-    ecp <- kstar
-  }
+  ecp <- .taro_localize(ggs, Xy, NULL, eps, scan.type, search.type)
   ret$estimated.change <- ecp
   ret$score <- score.fun(ecp)
   return(ret)
@@ -328,7 +288,7 @@ if (!exists(".scan_backend", mode = "function")) {
   return(sum(first(Xy)*first(Xy.copy)))
 }
 
-#' Localisation for a jointly calibrated component
+#' Localisation for a tail-robust scan component
 #' @noRd
 .taro_localize <- function(ggs, Xy, Xy.copy, eps, method, search.type) {
   n <- nrow(Xy)
@@ -347,23 +307,30 @@ if (!exists(".scan_backend", mode = "function")) {
     a <- floor(2*kstar-n)
     b <- ceiling(kstar+(n-kstar)/2)
   }
-  fct <- (kstar*(n-kstar)/n)^(1/(1+eps))
   if (method == "TaRo.McScan") {
-    stat <- tmcs_stat(Xy, kstar, trunc.cap=theta*fct, eps=eps, output="stat")
-    phi <- numeric(ncol(Xy))
+    peak.cap <- theta * (kstar * (n - kstar) / n)^(1 / (1 + eps))
+    stat <- tmcs_stat(Xy, kstar, trunc.cap = peak.cap, eps = eps, output = "stat")
     id <- which.max(abs(stat))
-    phi[id] <- sign(stat[id])
-    stat.fun <- function(k, cap) tmcs_stat(Xy, k, trunc.cap=cap, eps=eps,
-                                          output="stat")
+    direction <- sign(stat[id])
+    comp.fun <- function(ta, tb) {
+      cap <- theta * abs(ta - tb)^(1 / (1 + eps))
+      left <- tmcs_stat(Xy, ta, trunc.cap = cap, eps = eps, output = "stat")
+      right <- tmcs_stat(Xy, tb, trunc.cap = cap, eps = eps, output = "stat")
+      direction * (left[id] - right[id])
+    }
   } else {
-    phi <- .tqcs_stat_copy(Xy, kstar, trunc.cap=theta*fct, eps=eps,
-                           output="project", Xy.copy=Xy.copy)
-    stat.fun <- function(k, cap) .tqcs_stat_copy(Xy, k, trunc.cap=cap, eps=eps,
-                                               output="stat", Xy.copy=Xy.copy)
-  }
-  comp.fun <- function(ta, tb) {
-    cap <- theta*abs(ta-tb)^(1/(1+eps))
-    return(sum(phi*(stat.fun(ta, cap)-stat.fun(tb, cap))))
+    qc.stat <- tqcs_stat
+    if (!is.null(Xy.copy)) {
+      qc.stat <- function(...) .tqcs_stat_copy(..., Xy.copy = Xy.copy)
+    }
+    comp.fun <- function(ta, tb) {
+      cap <- theta * abs(ta - tb)^(1 / (1 + eps))
+      # The quadratic projection at the grid peak uses the same cap as the probes.
+      phi <- qc.stat(Xy, kstar, trunc.cap = cap, eps = eps, output = "project")
+      left <- qc.stat(Xy, ta, trunc.cap = cap, eps = eps, output = "stat")
+      right <- qc.stat(Xy, tb, trunc.cap = cap, eps = eps, output = "stat")
+      sum(phi * (left - right))
+    }
   }
   return(opt_search(a, kstar, b, score.fun, comp.fun))
 }
