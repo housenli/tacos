@@ -99,7 +99,7 @@ Without explicit copies, TaRo.Scan applies TaRo.McScan to all input
   permutation minima using ranks.
   With permutation calibration, if both components reject, Section 4.3
   selects the component with the smaller marginal p-value, favoring
-  TaRo.McScan on ties.
+  TaRo.QcScan on ties.
   Fixed detection thresholds may be a scalar or a named TaRo.McScan/TaRo.QcScan
   pair. If both components exceed their fixed thresholds, the squared
   normalized refined Mc score is divided by the normalized refined Qc score.

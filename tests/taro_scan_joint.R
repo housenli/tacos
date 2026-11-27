@@ -147,7 +147,7 @@ for (multiplier in c(.01,1)) for (threshold in c(0,NA)) {
   }
 }
 
-# When both components reject with equal marginal p-values, use Mc.
+# When both components reject with equal marginal p-values, use Qc.
 design <- matrix(rep(c(-1,1),24),ncol=1)
 response <- design[,1]*rep(c(0,1),each=24)
 set.seed(42)
@@ -155,8 +155,8 @@ tied <- taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
                       y.copy=response,detect.thd=NA,num.perm=19,alpha=.1)
 stopifnot(all(vapply(tied$component.results, `[[`, logical(1), "exists.change")),
           length(unique(tied$component.p.values))==1L,
-          tied$selected.scan=="TaRo.McScan",
-          tied$estimated.change==tied$component.results$TaRo.McScan$estimated.change)
+          tied$selected.scan=="TaRo.QcScan",
+          tied$estimated.change==tied$component.results$TaRo.QcScan$estimated.change)
 
 # All-zero ties: minP=1 and joint p=1; too few permutations forbid rejection.
 zero <- taro_scan_1cp(matrix(0,32,2),rep(0,32),scan.type="TaRo.Scan",

@@ -47,7 +47,7 @@
 #'   permutation minima using ranks.
 #'   With permutation calibration, if both components reject, Section 4.3
 #'   selects the component with the smaller marginal p-value, favoring
-#'   TaRo.McScan on ties.
+#'   TaRo.QcScan on ties.
 #'   Fixed detection thresholds may be a scalar or a named TaRo.McScan/TaRo.QcScan
 #'   pair. If both components exceed their fixed thresholds, the squared
 #'   normalized refined Mc score is divided by the normalized refined Qc score.
@@ -496,7 +496,8 @@ if (!exists(".scan_backend", mode = "function")) {
   if (sum(detected)==1L) {
     selected <- methods[detected]
   } else if (calibrate) {
-    selected <- methods[which.min(ret$component.p.values)]
+    p_values <- ret$component.p.values
+    selected <- if (p_values[["TaRo.McScan"]] < p_values[["TaRo.QcScan"]]) "TaRo.McScan" else "TaRo.QcScan"
   } else {
     mc <- components$TaRo.McScan
     qc <- components$TaRo.QcScan
