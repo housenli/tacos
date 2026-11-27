@@ -50,6 +50,8 @@ By default, `trunc.fct = NA` selects the truncation factor by Lepskii's rule.
 Set `trunc.fct = Inf` to disable truncation.
 The fit reports the factor in `truncation.level`. The low-level score and
 clipping helpers take the actual clipping cap as `trunc.cap`.
+Supply `effect.rank` to use a known effective rank of the design covariance.
+By default, the scan estimates it from the sample covariance.
 `detect.thd = NA` calibrates the test by permutation. Interpret
 `estimated.change` as a change location when `exists.change` is true.
 See `?taro_scan_1cp` and `?cov_scan_1cp` for options and return values.

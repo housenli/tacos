@@ -16,7 +16,8 @@ taro_scan_1cp(
   num.perm = 100,
   X.copy = NULL,
   y.copy = NULL,
-  backend = c("auto", "R", "Rcpp")
+  backend = c("auto", "R", "Rcpp"),
+  effect.rank = NULL
 )
 }
 \arguments{
@@ -59,6 +60,12 @@ package DLL is loaded, otherwise R; `"R"` retains the reference code and
 `"Rcpp"` requires the compiled backend. Both use the same R permutation
 RNG stream. The compiled backend caches Lepskii grid statistics;
 localization and permutation calibration rules are unchanged.}
+
+\item{effect.rank}{Optional finite positive effective rank of the design
+covariance. The default, \code{NULL}, uses the sample-covariance plug-in
+estimate, pooling both designs for TaRo.Scan with explicit copies. A supplied
+value is used for quadratic Lepskii selection, including during permutation
+calibration, and for TaRo.Scan's fixed-threshold component comparison.}
 }
 \value{
 A list containing the detection decision, location (n if no change),

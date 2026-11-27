@@ -28,6 +28,11 @@
 #'   `"Rcpp"` requires the compiled backend. Both use the same R permutation
 #'   RNG stream. The compiled backend caches Lepskii grid statistics;
 #'   localization and permutation calibration rules are unchanged.
+#' @param effect.rank Optional finite positive effective rank of the design
+#'   covariance. The default, \code{NULL}, uses the sample-covariance plug-in
+#'   estimate, pooling both designs for TaRo.Scan with explicit copies. A supplied
+#'   value is used for quadratic Lepskii selection, including during permutation
+#'   calibration, and for TaRo.Scan's fixed-threshold component comparison.
 #' @details Without explicit copies, TaRo.Scan applies TaRo.McScan to all input
 #'   observations. TaRo.QcScan uses odd/even halves on its native half-sample grid;
 #'   its profile is interpolated to the full-sample grid by nearest neighbour
@@ -71,7 +76,12 @@ taro_scan_1cp <- function(X, y, trunc.fct = NA, eps = 1, detect.thd = 0,
                       search.type = c("dyadic", "full"),
                       alpha = 0.1, num.perm = 100,
                       X.copy = NULL, y.copy = NULL,
-                      backend = c("auto", "R", "Rcpp")) {
+                      backend = c("auto", "R", "Rcpp"), effect.rank = NULL) {
+  if (!is.null(effect.rank) &&
+      (!is.numeric(effect.rank) || is.complex(effect.rank) || length(effect.rank) != 1L ||
+       !is.finite(effect.rank) || effect.rank <= 0)) {
+    stop("effect.rank must be NULL or a finite positive number.")
+  }
   backend <- match.arg(backend)
   if (exists(".scan_backend", mode = "function")) backend <- .scan_backend(backend) else {
     if (backend == "Rcpp") stop("Load the compiled tacos package to use Rcpp.")
@@ -91,7 +101,7 @@ taro_scan_1cp <- function(X, y, trunc.fct = NA, eps = 1, detect.thd = 0,
   if (scan.type == "TaRo.Scan") {
     return(.taro_scan_joint(X, y, trunc.fct, eps, detect.thd,
                             search.type, alpha, num.perm,
-                            X.copy, y.copy, backend))
+                            X.copy, y.copy, backend, effect.rank))
   }
   if (!is.null(X.copy) || !is.null(y.copy)) {
     stop("X.copy and y.copy are only used with scan.type = 'TaRo.Scan'.")
@@ -113,7 +123,7 @@ taro_scan_1cp <- function(X, y, trunc.fct = NA, eps = 1, detect.thd = 0,
     grid  = (st + bnd + 1):(ed - bnd)
   }
   grid <- grid[grid >= st + 2 & grid <= ed - 2]
-  er <- effect_rank(X)
+  er <- if (is.null(effect.rank)) effect_rank(X) else effect.rank
   ggs <- .grid_search(Xy, st, ed, grid, trunc.fct, eps, scan.type, er, backend=backend)
   ret$detection.threshold <- detect.thd
   if (is.na(detect.thd)) { # determine threshold adaptively via permutation
@@ -338,7 +348,8 @@ if (!exists(".scan_backend", mode = "function")) {
 #' Sparsity-adaptive TaRo.Scan with joint permutation calibration
 #' @noRd
 .taro_scan_joint <- function(X, y, trunc.fct, eps, detect.thd, search.type,
-                              alpha, num.perm, X.copy, y.copy, backend = "R") {
+                              alpha, num.perm, X.copy, y.copy, backend = "R",
+                              effect.rank = NULL) {
   n.input <- nrow(X)
   p <- ncol(X)
   valid.sample <- function(A, b) {
@@ -388,10 +399,15 @@ if (!exists(".scan_backend", mode = "function")) {
   Xy.copy <- if(split) NULL else sweep(X.copy,1,y.copy,"*")
   if (any(!is.finite(Xy)) || any(!is.finite(Xy.copy)))
     stop("Design-response products must be finite; rescale the inputs.")
-  design.cov <- stats::cov(if (split) X else rbind(X, X.copy))
-  cov.norm <- norm(design.cov, "2")
-  er <- sum(diag(design.cov)) / cov.norm
-  if (!is.finite(er) || er<=0) er <- 1
+  er <- effect.rank
+  if (is.null(er) || !calibrate) {
+    design.cov <- stats::cov(if (split) X else rbind(X, X.copy))
+    cov.norm <- norm(design.cov, "2")
+  }
+  if (is.null(er)) {
+    er <- sum(diag(design.cov)) / cov.norm
+    if (!is.finite(er) || er <= 0) er <- 1
+  }
   evaluate <- function(A,B=NULL) {
     mc <- .grid_search(A,0,n,grid,trunc.fct,eps,"TaRo.McScan",er,backend=backend)
     qa <- if(split) A[odd,,drop=FALSE] else A

@@ -81,6 +81,42 @@ set.seed(8); X<-matrix(rnorm(64),32,2);y<-rnorm(32)
 set.seed(11);a<-taro_scan_1cp(X,y,detect.thd=NA,num.perm=9,backend="auto")
 set.seed(11);b<-taro_scan_1cp(X,y,detect.thd=NA,num.perm=9,backend="Rcpp")
 near(a,b)
+
+# Check a rank override that changes quadratic truncation and its null scores.
+set.seed(1)
+design <- matrix(rt(40L * 5L, 3), 40L, 5L)
+response <- rt(40L, 2) + 2 * design[,1] * (seq_len(40L) > 20L)
+products <- design * response
+grid <- probe(40L, 5L, "dyadic")
+reference <- gridR(products, 0, 40L, grid, NA, 0.5, "TaRo.QcScan", 5)
+stopifnot(reference$truncation.level !=
+            gridR(products, 0, 40L, grid, NA, 0.5, "TaRo.QcScan", 1)$truncation.level)
+set.seed(19)
+null <- replicate(9L, {
+  permuted <- products
+  permuted[sample.int(40L), ] <- products
+  gridR(permuted, 0, 40L, grid, NA, 0.5, "TaRo.QcScan", 5)$score
+})
+for (backend in c("R", "Rcpp")) {
+  set.seed(19)
+  fit <- taro_scan_1cp(design, response, eps = 0.5, scan.type = "TaRo.QcScan",
+                      effect.rank = 5, detect.thd = NA, num.perm = 9L, backend = backend)
+  near(fit$truncation.level, reference$truncation.level)
+  near(fit$p.value, (1 + sum(null >= reference$score)) / 10)
+}
+
+# The supplied rank also enters the joint fixed-threshold component comparison.
+set.seed(9)
+design <- matrix(rt(40L * 5L, 3), 40L, 5L)
+response <- rt(40L, 2) + 2 * design[,1] * (seq_len(40L) > 20L)
+for (backend in c("R", "Rcpp")) {
+  selected <- vapply(c(1, 5), function(rank) {
+    taro_scan_1cp(design, response, trunc.fct = Inf, eps = 0.5, scan.type = "TaRo.Scan",
+                  effect.rank = rank, backend = backend)$selected.scan
+  }, character(1))
+  stopifnot(identical(selected, c("TaRo.QcScan", "TaRo.McScan")))
+}
+
 # Sourcing all files must remain usable even when a package DLL is already loaded:
 # generated Rcpp wrappers in a fresh environment have no native-symbol bindings.
 if (file.exists("R/taro_scan.R")) {
