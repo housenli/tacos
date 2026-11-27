@@ -1,8 +1,8 @@
 #' Tail-robust CovScan for a single change point
 #' @param X design matrix of dimension n times p
 #' @param y response vector of length n
-#' @param trunc.fct Location-independent truncation factor. Use \code{Inf}
-#'   for no truncation or \code{NA} to select the factor by Lepskii's rule.
+#' @param trunc.fct Location-independent truncation factor. The default,
+#'   \code{NA}, selects the factor by Lepskii's rule. Use \code{Inf} for no truncation.
 #'   At split \code{k} in the window \code{(st, ed]}, the clipping cap is
 #'   \code{trunc.fct * ((k - st) * (ed - k) / (ed - st))^(1 / (1 + eps))}.
 #' @param eps (1+eps)-moment condition for both design and additive noise
@@ -66,7 +66,7 @@
 #'   retain their own index scale. The component sample sizes and interpolation
 #'   grid/index mapping are also returned.
 #'
-taro_scan_1cp <- function(X, y, trunc.fct = Inf, eps = 1, detect.thd = 0,
+taro_scan_1cp <- function(X, y, trunc.fct = NA, eps = 1, detect.thd = 0,
                       scan.type = c("TaRo.McScan", "TaRo.QcScan", "TaRo.Scan"),
                       search.type = c("dyadic", "full"),
                       alpha = 0.1, num.perm = 100,

@@ -7,7 +7,7 @@
 taro_scan_1cp(
   X,
   y,
-  trunc.fct = Inf,
+  trunc.fct = NA,
   eps = 1,
   detect.thd = 0,
   scan.type = c("TaRo.McScan", "TaRo.QcScan", "TaRo.Scan"),
@@ -24,8 +24,8 @@ taro_scan_1cp(
 
 \item{y}{response vector of length n}
 
-\item{trunc.fct}{Location-independent truncation factor. Use \code{Inf}
-for no truncation or \code{NA} to select the factor by Lepskii's rule.
+\item{trunc.fct}{Location-independent truncation factor. The default,
+\code{NA}, selects the factor by Lepskii's rule. Use \code{Inf} for no truncation.
 At split \code{k} in the window \code{(st, ed]}, the clipping cap is
 \code{trunc.fct * ((k - st) * (ed - k) / (ed - st))^(1 / (1 + eps))}.}
 

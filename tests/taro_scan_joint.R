@@ -131,6 +131,7 @@ for (multiplier in c(.01,1)) for (threshold in c(0,NA)) {
   set.seed(44)
   fit.selection <- taro_scan_1cp(design,response,scan.type="TaRo.Scan",
                                  X.copy=design,y.copy=multiplier*response,eps=.6,
+                                 trunc.fct=Inf,
                                  detect.thd=threshold,num.perm=19,alpha=.35)
   if (is.na(threshold)) {
     stopifnot(all(vapply(fit.selection$component.results, `[[`, logical(1), "exists.change")),
