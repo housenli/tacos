@@ -18,6 +18,8 @@ Encoding: UTF-8
 URL: https://github.com/housenli/tacos
 BugReports: https://github.com/housenli/tacos/issues
 Imports: Rcpp (>= 1.1.2), mvtnorm, stats
+Suggests: inferchange
+Remotes: tobiaskley/inferchange
 LinkingTo: Rcpp
 Config/roxygen2/version: 8.1.1
 SystemRequirements: C++17
