@@ -86,34 +86,6 @@ cov_scan_1cp <- function(X, y, detect.thd = 0,
     grid <- seq.int(first, last)
   }
 
-  use.mc <- scan.type != "QcScan"
-  use.qc <- scan.type != "McScan"
-  Xy <- X * as.numeric(y)
-  y.sq <- if (use.qc) as.numeric(y)^2
-  design.scale <- if (use.qc) norm(X, "F")^2 / n
-  mc.scale <- max(log(p * log(n)), 1)
-  qc.scale <- sqrt(max(p * log(log(n)), 1))
-  score_function <- function(order) {
-    cs <- apply(Xy[order, , drop = FALSE], 2L, cumsum)
-    cs.y.sq <- if (use.qc) cumsum(y.sq[order])
-    function(k) {
-      left <- sqrt((n - k) / n / k)
-      right <- sqrt(k / n / (n - k))
-      contrast <- (left + right) * cs[k, , drop = FALSE] - tcrossprod(right, cs[n, ])
-      mc <- if (use.mc) apply(abs(contrast), 1L, max)
-      qc <- if (use.qc) {
-        rowSums(contrast^2) -
-          design.scale * ((left^2 - right^2) * cs.y.sq[k] + right^2 * cs.y.sq[n])
-      }
-      scores <- switch(scan.type,
-                       McScan = cbind(McScan = mc),
-                       QcScan = cbind(QcScan = qc),
-                       OcScan = cbind(McScan = mc^2 / mc.scale, QcScan = qc / qc.scale))
-      if (any(!is.finite(scores))) stop("Scan scores must be finite. Rescale the inputs.")
-      scores
-    }
-  }
-
   if (scan.type == "rOcScan") {
     refined_profile <- function(order) {
       .refined_covariance_profile(X[order, , drop = FALSE], as.numeric(y)[order],
@@ -123,6 +95,33 @@ cov_scan_1cp <- function(X, y, detect.thd = 0,
     scan.score <- max(refined_fit$scores)
     maximum_score <- function(order) max(refined_profile(order)$scores)
   } else {
+    use.mc <- scan.type != "QcScan"
+    use.qc <- scan.type != "McScan"
+    Xy <- X * as.numeric(y)
+    y.sq <- if (use.qc) as.numeric(y)^2
+    design.scale <- if (use.qc) norm(X, "F")^2 / n
+    mc.scale <- max(log(p * log(n)), 1)
+    qc.scale <- sqrt(max(p * log(log(n)), 1))
+    score_function <- function(order) {
+      cs <- apply(Xy[order, , drop = FALSE], 2L, cumsum)
+      cs.y.sq <- if (use.qc) cumsum(y.sq[order])
+      function(k) {
+        left <- sqrt((n - k) / n / k)
+        right <- sqrt(k / n / (n - k))
+        contrast <- (left + right) * cs[k, , drop = FALSE] - tcrossprod(right, cs[n, ])
+        mc <- if (use.mc) apply(abs(contrast), 1L, max)
+        qc <- if (use.qc) {
+          rowSums(contrast^2) -
+            design.scale * ((left^2 - right^2) * cs.y.sq[k] + right^2 * cs.y.sq[n])
+        }
+        scores <- switch(scan.type,
+                         McScan = cbind(McScan = mc),
+                         QcScan = cbind(QcScan = qc),
+                         OcScan = cbind(McScan = mc^2 / mc.scale, QcScan = qc / qc.scale))
+        if (any(!is.finite(scores))) stop("Scan scores must be finite. Rescale the inputs.")
+        scores
+      }
+    }
     score_at <- score_function(seq_len(n))
     profile <- score_at(grid)
     scan.score <- max(profile)
@@ -191,6 +190,9 @@ cov_scan_1cp <- function(X, y, detect.thd = 0,
 #' @details The preliminary scan uses dyadic optimistic search. The refined
 #'   statistic projects each admissible covariance contrast along the
 #'   negative LOPE coefficient estimate from \code{inferchange::lope()}.
+#' @param X Finite numeric design matrix with at least three rows and one column.
+#' @param bnd Nonnegative boundary parameter, rounded down, with default
+#'   \code{log(length(X))} for both preliminary scans.
 #' @return Numeric vector of length \code{nrow(X)}, with zero entries outside
 #'   the admissible splits.
 #' @export
@@ -206,12 +208,14 @@ refine_stat <- function(X, y, type = c("OcScan", "McScan"), bnd = log(length(X))
   if (!requireNamespace("inferchange", quietly = TRUE)) {
     stop("LOPE refinement requires the optional package 'inferchange'.", call. = FALSE)
   }
+  if (is.null(bnd)) bnd <- log(length(X))
   initial <- cov_scan_1cp(X, y, detect.thd = -Inf, scan.type = type,
                          search.type = search.type, bnd = bnd)
   n <- nrow(X)
   if (n < 3L) stop("LOPE refinement requires at least three observations.", call. = FALSE)
   y <- as.numeric(y)
-  k <- seq.int(floor(bnd) + 1L, min(n - floor(bnd), n - 1L))
+  bnd <- floor(bnd)
+  k <- seq.int(bnd + 1L, min(n - bnd, n - 1L))
   cs <- apply(X * y, 2L, cumsum)
   left <- sqrt((n - k) / n / k)
   right <- sqrt(k / n / (n - k))

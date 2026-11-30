@@ -8,7 +8,7 @@ cov_scan_1cp(
   X,
   y,
   detect.thd = 0,
-  scan.type = c("McScan", "QcScan", "OcScan"),
+  scan.type = c("McScan", "QcScan", "OcScan", "rOcScan"),
   search.type = c("dyadic", "full"),
   alpha = 0.1,
   num.perm = 100,
@@ -20,14 +20,15 @@ cov_scan_1cp(
 
 \item{y}{Finite numeric response with one value per row of X.}
 
-\item{detect.thd}{Fixed threshold for the maximum score on the search grid
+\item{detect.thd}{Fixed threshold for the maximum score on the scan grid
 (default 0). Use NA for permutation calibration.}
 
-\item{scan.type}{One of \code{"McScan"}, \code{"QcScan"} or \code{"OcScan"}.}
+\item{scan.type}{One of \code{"McScan"}, \code{"QcScan"}, \code{"OcScan"} or
+\code{"rOcScan"} (LOPE-refined OcScan).}
 
 \item{search.type}{\code{"dyadic"} (default) evaluates a dyadic grid and
 refines its maximizer with optimistic search. \code{"full"} evaluates
-all admissible splits.}
+all admissible splits. For rOcScan this controls the preliminary OcScan.}
 
 \item{alpha}{Significance level in [0, 1], used when detect.thd is NA.}
 
@@ -37,7 +38,7 @@ all admissible splits.}
 With n rows and p columns, the defaults are
 \code{max(round(2 * log(p * log(n))), 0)} for McScan,
 \code{max(round(log(log(n))^3), 0)} for QcScan, and
-\code{log(n * p)} for OcScan. Admissible splits range from
+\code{log(n * p)} for OcScan and rOcScan. Admissible splits range from
 \code{bnd + 1} to \code{min(n - bnd, n - 1)}.}
 }
 \value{
@@ -47,6 +48,8 @@ A list with sample.size, dimension, scan.type, search.type,
   also returns p.value. A detection adds initial.estimated.change and score
   at the final location. For OcScan these refer to the selected component,
   identified by selected.scan, and score is normalized.
+  For rOcScan, initial.estimated.change and selected.scan describe the
+  preliminary OcScan and score is the projected statistic.
 }
 \description{
 Covariance scanning for a single change point
@@ -59,4 +62,7 @@ McScan uses the maximum absolute coordinate of the covariance
   separately and selects the larger refined normalized score, with ties
   resolved in favor of QcScan. Permutation calibration jointly permutes
   design and response rows and repeats the search-grid evaluation.
+  rOcScan calls \code{inferchange::lope()} at the preliminary OcScan split
+  and maximizes the resulting projected statistic over all admissible
+  splits. Its permutation calibration also refits LOPE in each permutation.
 }
