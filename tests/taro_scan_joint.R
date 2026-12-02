@@ -69,7 +69,7 @@ XX[seq(1,2*n,2),] <- X; XX[seq(2,2*n,2),] <- W
 yy[seq(1,2*n,2)] <- y; yy[seq(2,2*n,2)] <- v
 for (search in c("dyadic","full")) {
   standalone <- taro_scan_1cp(XX,yy,scan.type="TaRo.McScan",search.type=search)
-  both <- taro_scan_1cp(XX,yy,scan.type="TaRo.Scan",search.type=search)
+  both <- taro_scan_1cp(XX,yy,scan.type="TaRo.Scan",search.type=search,num.perm=3)
   near(both$component.results$TaRo.McScan$initial.estimated.change,standalone$initial.estimated.change)
   near(both$grid,.taro_probe_grid(2*n,p,search))
   stopifnot(both$component.sample.size["TaRo.McScan"]==2*n,
@@ -85,66 +85,44 @@ both <- taro_scan_1cp(XX,yy,scan.type="TaRo.Scan",detect.thd=NA,num.perm=19,alph
 near(standalone$p.value,(1+sum(both$permutation.scores[,"TaRo.McScan"]>=
                               both$component.scan.scores["TaRo.McScan"]))/20)
 odd.X<-rbind(XX,rep(1e6,p));odd.y<-c(yy,-1e6)
-odd<-taro_scan_1cp(odd.X,odd.y,scan.type="TaRo.Scan")
+odd<-taro_scan_1cp(odd.X,odd.y,scan.type="TaRo.Scan",num.perm=3)
 stopifnot(odd$omitted.observations==0L,odd$quadratic.omitted.observations==1L,
           odd$component.sample.size["TaRo.McScan"]==2*n+1L)
 
-# Fixed component thresholds: only Mc rejects, only Qc rejects, neither,
-# and both-reject selection follows the squared-vs-linear comparison rule.
+# Fixed thresholds use permutations only when both components detect.
 fit <- function(thresholds) taro_scan_1cp(X,y,scan.type="TaRo.Scan",X.copy=W,y.copy=v,
-                        detect.thd=thresholds,search.type="full")
+                        detect.thd=thresholds,search.type="full",num.perm=19)
+rng <- .Random.seed
 mc <- fit(c(TaRo.McScan=1e-8,TaRo.QcScan=Inf))
 qc <- fit(c(TaRo.QcScan=1e-8,TaRo.McScan=Inf)) # named thresholds are reordered
 no <- fit(Inf)
 stopifnot(mc$selected.scan=="TaRo.McScan",qc$selected.scan=="TaRo.QcScan",
-          !no$exists.change,no$estimated.change==n)
-# Section 4.1 normalizers use refined locations and native sample sizes.
-check.selection <- function(result, design, eps) {
-  cs <- result$component.results
-  stopifnot(all(vapply(cs, `[[`, logical(1), "exists.change")))
-  sizes <- unname(result$component.sample.size)
-  locations <- unname(vapply(cs, `[[`, numeric(1), "estimated.change"))
-  locations[2] <- round(locations[2] * sizes[2] / sizes[1])
-  location.scale <- (pmin(locations, sizes-locations) /
-                       log(ncol(design) * log(sizes)))^(1/(1+eps))
-  Sigma <- cov(design)
-  lambda <- max(eigen(Sigma, symmetric=TRUE, only.values=TRUE)$values)
-  rank <- sum(diag(Sigma))/lambda
-  zeta.mc <- sqrt(max(diag(Sigma))) * location.scale[1]
-  zeta.qc <- lambda * rank^((3-eps)*eps/(2+2*eps)) * location.scale[2]
-  C <- (cs$TaRo.McScan$score/zeta.mc)^2/(cs$TaRo.QcScan$score/zeta.qc)
-  selected <- if (C>1) "TaRo.McScan" else "TaRo.QcScan"
-  stopifnot(result$selected.scan==selected,
-            result$estimated.change==cs[[selected]]$estimated.change)
-}
-for (thresholds in list(0,c(.1,.1),c(.1,10),c(1,.01))) {
-  check.selection(fit(thresholds),rbind(X,W),1)
-}
-check.selection(odd,odd.X,1)
+          !no$exists.change,no$estimated.change==n,identical(rng,.Random.seed),
+          all(vapply(list(mc,qc,no), function(z) is.null(z$component.p.values), logical(1))))
 
-# Exercise a case where the fixed-threshold ratio and the marginal
-# permutation p-values favor different components.
+# In this fixture, reducing the copy's response scale used to make the fixed
+# score ratio choose Mc. Marginal p-values still favor Qc for both scales.
 set.seed(555)
 design <- matrix(rnorm(55*4),55,4)
 response <- rnorm(55)*.05 + 2*design[,1]*(seq_len(55)>21)
-for (multiplier in c(.01,1)) for (threshold in c(0,NA)) {
-  set.seed(44)
-  fit.selection <- taro_scan_1cp(design,response,scan.type="TaRo.Scan",
-                                 X.copy=design,y.copy=multiplier*response,eps=.6,
-                                 trunc.fct=Inf,
-                                 detect.thd=threshold,num.perm=19,alpha=.35)
-  if (is.na(threshold)) {
-    stopifnot(all(vapply(fit.selection$component.results, `[[`, logical(1), "exists.change")),
-              fit.selection$component.p.values[["TaRo.QcScan"]] <
-                fit.selection$component.p.values[["TaRo.McScan"]],
-              fit.selection$selected.scan=="TaRo.QcScan",
-              fit.selection$estimated.change==
-                fit.selection$component.results$TaRo.QcScan$estimated.change)
-  } else {
-    check.selection(fit.selection,rbind(design,design),.6)
-    stopifnot(fit.selection$selected.scan==
-                if(multiplier==.01) "TaRo.McScan" else "TaRo.QcScan")
+for (multiplier in c(.01,1)) {
+  fit.selection <- function(threshold, alpha) {
+    taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
+                  y.copy=multiplier*response,eps=.6,trunc.fct=Inf,
+                  detect.thd=threshold,num.perm=19,alpha=alpha)
   }
+  set.seed(44)
+  fixed <- fit.selection(0, .001)
+  set.seed(44)
+  calibrated <- fit.selection(NA, .35)
+  stopifnot(all(vapply(fixed$component.results, `[[`, logical(1), "exists.change")),
+            identical(fixed$component.p.values, calibrated$component.p.values),
+            identical(fixed$permutation.scores, calibrated$permutation.scores),
+            identical(unname(fixed$detection.threshold), c(0,0)),
+            is.null(fixed$p.value), fixed$exists.change,
+            fixed$component.p.values[["TaRo.QcScan"]] < fixed$component.p.values[["TaRo.McScan"]],
+            fixed$selected.scan=="TaRo.QcScan",
+            fixed$estimated.change==fixed$component.results$TaRo.QcScan$estimated.change)
 }
 
 # When both components reject with equal marginal p-values, use Qc.
@@ -157,6 +135,14 @@ stopifnot(all(vapply(tied$component.results, `[[`, logical(1), "exists.change"))
           length(unique(tied$component.p.values))==1L,
           tied$selected.scan=="TaRo.QcScan",
           tied$estimated.change==tied$component.results$TaRo.QcScan$estimated.change)
+
+set.seed(42)
+fixed.tie <- taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
+                           y.copy=response,detect.thd=0,num.perm=19)
+stopifnot(identical(fixed.tie$component.p.values, tied$component.p.values),
+          fixed.tie$selected.scan=="TaRo.QcScan")
+must.fail(taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
+                        y.copy=response,detect.thd=0,num.perm=0))
 
 # All-zero ties: minP=1 and joint p=1; too few permutations forbid rejection.
 zero <- taro_scan_1cp(matrix(0,32,2),rep(0,32),scan.type="TaRo.Scan",
@@ -190,7 +176,7 @@ near(adaptive$permutation.scores, adaptive_permuted)
 # Input contract and the original component API remain usable.
 stopifnot(identical(eval(formals(tacos::taro_scan_1cp)$search.type), c("dyadic", "full")))
 for (method in c("TaRo.McScan", "TaRo.QcScan", "TaRo.Scan")) {
-  stopifnot(taro_scan_1cp(X,y,scan.type=method)$search.type == "dyadic")
+  stopifnot(taro_scan_1cp(X,y,scan.type=method,num.perm=3)$search.type == "dyadic")
   for (search in c("rho-adic", "rho-adic-comp", "dyadic-comp")) {
     must.fail(taro_scan_1cp(X,y,scan.type=method,search.type=search))
   }

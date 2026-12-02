@@ -46,8 +46,8 @@ locations and returns the grid maximizer.}
 \item{alpha}{significance level of test (default 0.1), only used when
 detect.thd = NA}
 
-\item{num.perm}{number of permutation (default 100), only used when
-detect.thd = NA}
+\item{num.perm}{Number of permutations (default 100). Used when
+\code{detect.thd = NA} or when both TaRo.Scan components exceed their fixed thresholds.}
 
 \item{X.copy, y.copy}{Optional independent design/response copy for TaRo.Scan,
 with the same dimensions as X and y. If omitted, TaRo.QcScan uses the odd
@@ -64,16 +64,17 @@ localization and permutation calibration rules are unchanged.}
 \item{effect.rank}{Optional finite positive effective rank of the design
 covariance. The default, \code{NULL}, uses the sample-covariance plug-in
 estimate, pooling both designs for TaRo.Scan with explicit copies. A supplied
-value is used for quadratic Lepskii selection, including during permutation
-calibration, and for TaRo.Scan's fixed-threshold component comparison.}
+value is used for quadratic Lepskii selection, including in permutations.}
 }
 \value{
 A list containing the detection decision, location (n if no change),
-  truncation factor (\code{truncation.level}) and, for permutation calibration,
-  a p-value. TaRo.Scan
-  additionally returns component results, raw-score thresholds, marginal
-  p-values and ranks, and the observed/permuted minP scores (smaller is more
-  significant). joint.threshold is the common strict marginal p-value cutoff. Its top-level score and
+  and truncation factor (\code{truncation.level}). With permutation
+  calibration it also returns a p-value. TaRo.Scan returns component results
+  and detection thresholds. When permutations are used it also returns
+  marginal p-values (\code{component.p.values}) and permutation scores.
+  With minP calibration it additionally returns component ranks and
+  observed and permuted minP scores. The strict marginal p-value cutoff is
+  \code{joint.threshold}. The top-level score and
   truncation factor refer to the selected component; if neither rejects,
   truncation.level contains both component factors. With implicit splitting,
   returned TaRo.QcScan locations are mapped to the original input indices (the
@@ -88,8 +89,8 @@ Tail-robust CovScan for a single change point
 Without explicit copies, TaRo.Scan applies TaRo.McScan to all input
   observations. TaRo.QcScan uses odd/even halves on its native half-sample grid;
   its profile is interpolated to the full-sample grid by nearest neighbour
-  in relative index, choosing the left neighbour at a tie. For detect.thd
-  = NA, the full product rows are jointly permuted and then split again,
+  in relative index, choosing the left neighbour at a tie. In each permutation
+  the full product rows are jointly permuted and then split again,
   repeating truncation selection and interpolation in every permutation.
   With explicit independent copies, TaRo.McScan uses X/y and TaRo.QcScan uses both
   copies on the same index grid, with independent permutations of the copies.
@@ -97,17 +98,9 @@ Without explicit copies, TaRo.Scan applies TaRo.McScan to all input
   inclusive upper-tail rank among the original and all permuted scores.
   The smaller component p-value is calibrated against the corresponding
   permutation minima using ranks.
-  With permutation calibration, if both components reject, Section 4.3
-  selects the component with the smaller marginal p-value, favoring
-  TaRo.QcScan on ties.
+  If both components detect a change, TaRo.Scan selects the component with
+  the smaller marginal permutation p-value, favoring TaRo.QcScan on ties.
   Fixed detection thresholds may be a scalar or a named TaRo.McScan/TaRo.QcScan
-  pair. If both components exceed their fixed thresholds, the squared
-  normalized refined Mc score is divided by the normalized refined Qc score.
-  Mc is selected if
-  this ratio exceeds one, and Qc otherwise. The Section 4.1 normalizers use
-  unit multiplying constants, the sample design covariance (pooled across
-  explicit copies), and each component's native refined location and sample
-  size. The common response-scale factors cancel. For zero design covariance,
-  the design-scale ratio is set to one. A zero refined Qc score with a
-  positive Mc score is treated as a positive infinite ratio.
+  pair. With fixed thresholds, p-values are computed only when both
+  components detect and are used to select the location.
 }

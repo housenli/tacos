@@ -16,8 +16,8 @@
 #'   locations and returns the grid maximizer.
 #' @param alpha significance level of test (default 0.1), only used when
 #'              detect.thd = NA
-#' @param num.perm number of permutation (default 100), only used when
-#'                 detect.thd = NA
+#' @param num.perm Number of permutations (default 100). Used when
+#'   \code{detect.thd = NA} or when both TaRo.Scan components exceed their fixed thresholds.
 #' @param X.copy,y.copy Optional independent design/response copy for TaRo.Scan,
 #'   with the same dimensions as X and y. If omitted, TaRo.QcScan uses the odd
 #'   observations as its first sample and the even observations as its second;
@@ -31,13 +31,12 @@
 #' @param effect.rank Optional finite positive effective rank of the design
 #'   covariance. The default, \code{NULL}, uses the sample-covariance plug-in
 #'   estimate, pooling both designs for TaRo.Scan with explicit copies. A supplied
-#'   value is used for quadratic Lepskii selection, including during permutation
-#'   calibration, and for TaRo.Scan's fixed-threshold component comparison.
+#'   value is used for quadratic Lepskii selection, including in permutations.
 #' @details Without explicit copies, TaRo.Scan applies TaRo.McScan to all input
 #'   observations. TaRo.QcScan uses odd/even halves on its native half-sample grid;
 #'   its profile is interpolated to the full-sample grid by nearest neighbour
-#'   in relative index, choosing the left neighbour at a tie. For detect.thd
-#'   = NA, the full product rows are jointly permuted and then split again,
+#'   in relative index, choosing the left neighbour at a tie. In each permutation
+#'   the full product rows are jointly permuted and then split again,
 #'   repeating truncation selection and interpolation in every permutation.
 #'   With explicit independent copies, TaRo.McScan uses X/y and TaRo.QcScan uses both
 #'   copies on the same index grid, with independent permutations of the copies.
@@ -45,25 +44,19 @@
 #'   inclusive upper-tail rank among the original and all permuted scores.
 #'   The smaller component p-value is calibrated against the corresponding
 #'   permutation minima using ranks.
-#'   With permutation calibration, if both components reject, Section 4.3
-#'   selects the component with the smaller marginal p-value, favoring
-#'   TaRo.QcScan on ties.
+#'   If both components detect a change, TaRo.Scan selects the component with
+#'   the smaller marginal permutation p-value, favoring TaRo.QcScan on ties.
 #'   Fixed detection thresholds may be a scalar or a named TaRo.McScan/TaRo.QcScan
-#'   pair. If both components exceed their fixed thresholds, the squared
-#'   normalized refined Mc score is divided by the normalized refined Qc score.
-#'   Mc is selected if
-#'   this ratio exceeds one, and Qc otherwise. The Section 4.1 normalizers use
-#'   unit multiplying constants, the sample design covariance (pooled across
-#'   explicit copies), and each component's native refined location and sample
-#'   size. The common response-scale factors cancel. For zero design covariance,
-#'   the design-scale ratio is set to one. A zero refined Qc score with a
-#'   positive Mc score is treated as a positive infinite ratio.
+#'   pair. With fixed thresholds, p-values are computed only when both
+#'   components detect and are used to select the location.
 #' @return A list containing the detection decision, location (n if no change),
-#'   truncation factor (\code{truncation.level}) and, for permutation calibration,
-#'   a p-value. TaRo.Scan
-#'   additionally returns component results, raw-score thresholds, marginal
-#'   p-values and ranks, and the observed/permuted minP scores (smaller is more
-#'   significant). joint.threshold is the common strict marginal p-value cutoff. Its top-level score and
+#'   and truncation factor (\code{truncation.level}). With permutation
+#'   calibration it also returns a p-value. TaRo.Scan returns component results
+#'   and detection thresholds. When permutations are used it also returns
+#'   marginal p-values (\code{component.p.values}) and permutation scores.
+#'   With minP calibration it additionally returns component ranks and
+#'   observed and permuted minP scores. The strict marginal p-value cutoff is
+#'   \code{joint.threshold}. The top-level score and
 #'   truncation factor refer to the selected component; if neither rejects,
 #'   truncation.level contains both component factors. With implicit splitting,
 #'   returned TaRo.QcScan locations are mapped to the original input indices (the
@@ -378,9 +371,6 @@ if (!exists(".scan_backend", mode = "function")) {
   if (calibrate) {
     if (length(alpha)!=1L || !is.finite(alpha) || alpha<=0 || alpha>=1)
       stop("alpha must be strictly between zero and one.")
-    if (length(num.perm)!=1L || !is.finite(num.perm) ||
-        num.perm<1 || num.perm!=floor(num.perm))
-      stop("num.perm must be a positive integer.")
   } else {
     if (!is.numeric(detect.thd) || !length(detect.thd) %in% c(1L,2L) ||
         anyNA(detect.thd) || any(detect.thd<0))
@@ -400,12 +390,9 @@ if (!exists(".scan_backend", mode = "function")) {
   if (any(!is.finite(Xy)) || any(!is.finite(Xy.copy)))
     stop("Design-response products must be finite; rescale the inputs.")
   er <- effect.rank
-  if (is.null(er) || !calibrate) {
-    design.cov <- stats::cov(if (split) X else rbind(X, X.copy))
-    cov.norm <- norm(design.cov, "2")
-  }
   if (is.null(er)) {
-    er <- sum(diag(design.cov)) / cov.norm
+    design.cov <- stats::cov(if (split) X else rbind(X, X.copy))
+    er <- sum(diag(design.cov)) / norm(design.cov, "2")
     if (!is.finite(er) || er <= 0) er <- 1
   }
   evaluate <- function(A,B=NULL) {
@@ -434,7 +421,11 @@ if (!exists(".scan_backend", mode = "function")) {
               quadratic.omitted.observations=if(split) n-2L*m else 0L,
               grid=grid,quadratic.grid=qc.grid,quadratic.nearest.index=nn,
               component.scan.scores=scores)
-  if (calibrate) {
+  detected <- if (!calibrate) scores > thresholds
+  if (calibrate || all(detected)) {
+    if (!is.numeric(num.perm) || length(num.perm)!=1L || !is.finite(num.perm) ||
+        num.perm<1 || num.perm!=floor(num.perm))
+      stop("num.perm must be a positive integer.")
     perm <- matrix(NA_real_,num.perm,2L,dimnames=list(NULL,methods))
     if (backend == "Rcpp") {
       perm[,] <- .scan_permutation_scores(Xy,grid,trunc.fct,eps,er,"TaRo.Scan",
@@ -448,21 +439,24 @@ if (!exists(".scan_backend", mode = "function")) {
       B <- if(split) NULL else Xy.copy[sample.int(n), , drop=FALSE]
       perm[b, ] <- vapply(evaluate(A,B),`[[`,numeric(1),"score")
     }
-    calibration <- .taro_minp_calibration(rbind(scores,perm),alpha)
-    thresholds <- calibration$thresholds
-    ret$p.value <- calibration$p.value
-    ret$calibration.method <- "minP"
-    ret$component.p.values <- calibration$component.p.values
-    ret$component.ranks <- calibration$component.ranks
     ret$permutation.scores <- perm
-    ret$joint.score <- unname(calibration$min.p.values[1])
-    ret$permutation.joint.scores <- calibration$min.p.values[-1]
-    ret$joint.threshold <- calibration$p.cutoff
-    ret$joint.rank.cutoff <- calibration$rank.cutoff
+    if (calibrate) {
+      calibration <- .taro_minp_calibration(rbind(scores,perm),alpha)
+      thresholds <- calibration$thresholds
+      detected <- calibration$detected
+      ret$p.value <- calibration$p.value
+      ret$calibration.method <- "minP"
+      ret$component.p.values <- calibration$component.p.values
+      ret$component.ranks <- calibration$component.ranks
+      ret$joint.score <- unname(calibration$min.p.values[1])
+      ret$permutation.joint.scores <- calibration$min.p.values[-1]
+      ret$joint.threshold <- calibration$p.cutoff
+      ret$joint.rank.cutoff <- calibration$rank.cutoff
+    } else {
+      ret$component.p.values <- (1 + colSums(sweep(perm, 2L, scores, ">="))) / (num.perm + 1)
+    }
   }
   ret$detection.threshold <- thresholds
-  # Integer ranks make the strict cutoff exact, including ties and negative scores.
-  detected <- if(calibrate) calibration$detected else scores>thresholds
   components <- lapply(methods,function(method) {
     ggs <- observed[[method]]
     z <- list(exists.change=unname(detected[method]),
@@ -495,25 +489,9 @@ if (!exists(".scan_backend", mode = "function")) {
   }
   if (sum(detected)==1L) {
     selected <- methods[detected]
-  } else if (calibrate) {
-    p_values <- ret$component.p.values
-    selected <- if (p_values[["TaRo.McScan"]] < p_values[["TaRo.QcScan"]]) "TaRo.McScan" else "TaRo.QcScan"
   } else {
-    mc <- components$TaRo.McScan
-    qc <- components$TaRo.QcScan
-    # Recover the within-sample index from the rounded full-sample location.
-    qc.k <- round(qc$estimated.change * (m / n))
-    log.location.scale <- function(k, size) {
-      (log(min(k, size - k)) - log(log(p * log(size)))) / (1 + eps)
-    }
-    # Section 4.1: log(zeta_Qc / zeta_Mc^2), with unit constants.
-    # The common omega and Psi factors cancel, and sigma_X^2 is the largest variance.
-    log.design.ratio <- if (cov.norm > 0) log(cov.norm) - log(max(diag(design.cov))) else 0
-    log.scale.ratio <- log.design.ratio + (3 - eps) * eps / (2 + 2 * eps) * log(er) +
-      log.location.scale(qc.k, m) - 2 * log.location.scale(mc$estimated.change, n)
-    choose.mc <- mc$score > 0 && qc$score >= 0 &&
-      2 * log(mc$score) - log(qc$score) + log.scale.ratio > 0
-    selected <- if (choose.mc) "TaRo.McScan" else "TaRo.QcScan"
+    p_values <- ret$component.p.values
+    selected <- if (p_values[[1L]] < p_values[[2L]]) "TaRo.McScan" else "TaRo.QcScan"
   }
   ret$selected.scan <- selected
   for (name in c("initial.estimated.change","estimated.change","truncation.level","score"))

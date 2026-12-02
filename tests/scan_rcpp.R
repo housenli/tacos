@@ -32,8 +32,9 @@ for (n in c(32L,33L)) for (theta in c(Inf,0.7,NA_real_)) {
                 identical(a$exists.change,b$exists.change),a$estimated.change==b$estimated.change)
       # Force localization too, even for low-power samples.
       opt$detect.thd <- 0
-      a <- do.call(taro_scan_1cp,c(opt,list(backend="R")))
-      b <- do.call(taro_scan_1cp,c(opt,list(backend="Rcpp")))
+      set.seed(891); a <- do.call(taro_scan_1cp,c(opt,list(backend="R"))); ra <- .Random.seed
+      set.seed(891); b <- do.call(taro_scan_1cp,c(opt,list(backend="Rcpp"))); rb <- .Random.seed
+      stopifnot(identical(ra,rb))
       tryCatch(near(a,b),error=function(e) stop(paste("fixed",n,theta,search,method,conditionMessage(e))))
       checked <- checked+1L
     }
@@ -103,18 +104,6 @@ for (backend in c("R", "Rcpp")) {
                       effect.rank = 5, detect.thd = NA, num.perm = 9L, backend = backend)
   near(fit$truncation.level, reference$truncation.level)
   near(fit$p.value, (1 + sum(null >= reference$score)) / 10)
-}
-
-# The supplied rank also enters the joint fixed-threshold component comparison.
-set.seed(9)
-design <- matrix(rt(40L * 5L, 3), 40L, 5L)
-response <- rt(40L, 2) + 2 * design[,1] * (seq_len(40L) > 20L)
-for (backend in c("R", "Rcpp")) {
-  selected <- vapply(c(1, 5), function(rank) {
-    taro_scan_1cp(design, response, trunc.fct = Inf, eps = 0.5, scan.type = "TaRo.Scan",
-                  effect.rank = rank, backend = backend)$selected.scan
-  }, character(1))
-  stopifnot(identical(selected, c("TaRo.QcScan", "TaRo.McScan")))
 }
 
 # Sourcing all files must remain usable even when a package DLL is already loaded:
