@@ -99,7 +99,7 @@ Without explicit copies, TaRo.Scan applies TaRo.McScan to all input
   The smaller component p-value is calibrated against the corresponding
   permutation minima using ranks.
   If both components detect a change, TaRo.Scan selects the component with
-  the smaller marginal permutation p-value, favoring TaRo.QcScan on ties.
+  the smaller marginal permutation p-value, favoring TaRo.McScan on ties.
   Fixed detection thresholds may be a scalar or a named TaRo.McScan/TaRo.QcScan
   pair. With fixed thresholds, p-values are computed only when both
   components detect and are used to select the location.

@@ -125,22 +125,22 @@ for (multiplier in c(.01,1)) {
             fixed$estimated.change==fixed$component.results$TaRo.QcScan$estimated.change)
 }
 
-# When both components reject with equal marginal p-values, use Qc.
+# When both components reject with equal marginal p-values, use Mc.
 design <- matrix(rep(c(-1,1),24),ncol=1)
 response <- design[,1]*rep(c(0,1),each=24)
-set.seed(42)
-tied <- taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
-                      y.copy=response,detect.thd=NA,num.perm=19,alpha=.1)
-stopifnot(all(vapply(tied$component.results, `[[`, logical(1), "exists.change")),
-          length(unique(tied$component.p.values))==1L,
-          tied$selected.scan=="TaRo.QcScan",
-          tied$estimated.change==tied$component.results$TaRo.QcScan$estimated.change)
-
-set.seed(42)
-fixed.tie <- taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
-                           y.copy=response,detect.thd=0,num.perm=19)
-stopifnot(identical(fixed.tie$component.p.values, tied$component.p.values),
-          fixed.tie$selected.scan=="TaRo.QcScan")
+for (backend in c("R", "Rcpp")) {
+  for (threshold in c(0, NA_real_)) {
+    set.seed(42)
+    tied <- tacos::taro_scan_1cp(design, response, scan.type = "TaRo.Scan",
+                                X.copy = design, y.copy = response,
+                                detect.thd = threshold, num.perm = 19L,
+                                alpha = .1, backend = backend)
+    stopifnot(all(vapply(tied$component.results, `[[`, logical(1), "exists.change")),
+              length(unique(tied$component.p.values)) == 1L,
+              tied$selected.scan == "TaRo.McScan",
+              tied$estimated.change == tied$component.results$TaRo.McScan$estimated.change)
+  }
+}
 must.fail(taro_scan_1cp(design,response,scan.type="TaRo.Scan",X.copy=design,
                         y.copy=response,detect.thd=0,num.perm=0))
 
