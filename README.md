@@ -14,7 +14,7 @@ released soon.
 
 ## References
 
-[1] Cho, H., & Li, H. (2026+). *Tail-robust change point detection and estimation in high-dimensional regression.* [arXiv:2612.22385v1.](https://arxiv.org/abs/2612.22385)
+[1] Cho, H., & Li, H. (2026). *Tail-robust change point detection and estimation in high-dimensional regression.* [arXiv:2612.22385v1.](https://arxiv.org/abs/2612.22385)
 
 [2] Cho, H., & Li, H. (2026). *Covariance scanning for adaptively optimal change point detection in high-dimensional linear models.* Forthcoming in *Bernoulli*. [arXiv:2507.02552v4.](https://arxiv.org/abs/2507.02552)
 
