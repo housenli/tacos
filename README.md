@@ -14,9 +14,9 @@ released soon.
 
 ## References
 
-[1] Cho, H., & Li, H. (2026+). *Tail-robust change point detection and estimation in high-dimensional regression under weak moment assumptions.* Manuscript in preparation.
+[1] Cho, H., & Li, H. (2026+). *Tail-robust change point detection and estimation in high-dimensional regression.* [arXiv:2612.22385v1.](https://arxiv.org/abs/2612.22385)
 
-[2] Cho, H., & Li, H. (2026). *Covariance scanning for adaptively optimal change point detection in high-dimensional linear models.* Forthcoming in *Bernoulli*. [arXiv:2507.02552v4](https://arxiv.org/abs/2507.02552)
+[2] Cho, H., & Li, H. (2026). *Covariance scanning for adaptively optimal change point detection in high-dimensional linear models.* Forthcoming in *Bernoulli*. [arXiv:2507.02552v4.](https://arxiv.org/abs/2507.02552)
 
 [3] Cho, H., Kley, T., & Li, H. (2025). Detection and inference of changes in high-dimensional linear regression with nonsparse structures. *Journal of the Royal Statistical Society Series B: Statistical Methodology*, *87*(5), 1528–1552.
 
